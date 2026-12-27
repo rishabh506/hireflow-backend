@@ -1,134 +1,180 @@
+
 const Job = require("../models/job");
 
-exports.createJob = async (req, res, next) => {
-    try {
-        const job = await Job.create(req.body);
+// 1. Create a new job
+exports.createJob = async (req, res) => {
+  try {
+    const userId = req.user?.id || req.user?._id;
 
-        res.status(201).json({
-            success: true,
-            data: job
-        });
-
-    } catch (error) {
-        next(error);
+    if (!userId) {
+      return res.status(401).json({
+        message: "Please login first"
+      });
     }
+
+    const job = await Job.create({
+      ...req.body,
+      postedBy: userId
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Job created successfully",
+      job
+    });
+
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
 };
 
-exports.getJobs = async (req, res, next) => {
-    try {
-        // Step 1: Get query parameters
-        const { location, minSalary } = req.query;
 
-        // Step 2: Create an empty filter
-        const filter = {};
+// 2. Get all jobs
+exports.getJobs = async (req, res) => {
+  try {
+    const { location, jobType } = req.query;
 
-        // Step 3: Filter by location
-        if (location) {
-            filter.location = location;
-        }
+    const filter = { status: "Open" };
 
-        // Step 4: Filter by minimum salary
-        if (minSalary !== undefined) {
-
-            const salary = Number(minSalary);
-
-            if (!Number.isFinite(salary) || salary < 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: "minSalary must be a valid non-negative number"
-                });
-            }
-
-            filter.salary = {
-                $gte: salary
-            };
-        }
-
-        // Step 5: Find matching jobs
-        const jobs = await Job.find(filter);
-
-        // Step 6: Send response
-        res.status(200).json({
-            success: true,
-            count: jobs.length,
-            data: jobs
-        });
-
-    } catch (error) {
-        next(error);
+    if (location) {
+      filter.location = location;
     }
+
+    if (jobType) {
+      filter.jobType = jobType;
+    }
+
+    const jobs = await Job.find(filter)
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: jobs.length,
+      jobs
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
 };
 
-exports.getJobById = async (req, res, next) => {
-    try {
-        const job = await Job.findById(req.params.id);
 
-        if (!job) {
-            return res.status(404).json({
-                message: "Job not found"
-            });
-        }
+// 3. Get job by ID
+exports.getJobById = async (req, res) => {
+  try {
+    const job = await Job.findById(req.params.id);
 
-        res.status(200).json(job);
-
-    } catch (error) {
-        next(error);
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
     }
-};
-exports.updateJob = async (req, res, next) => {
-    try {
-        const job = await Job.findByIdAndUpdate(
-            req.params.id,
-            req.body,
-            {
-                new: true,
-                runValidators: true
-            }
-        );
 
-        if (!job) {
-            return res.status(404).json({
-                message: "Job not found"
-            });
-        }
+    res.status(200).json({
+      success: true,
+      job
+    });
 
-        res.status(200).json(job);
-
-    } catch (error) {
-        next(error);
-    }
-};
-exports.deleteJob = async (req, res, next) => {
-    try {
-        const job = await Job.findByIdAndDelete(
-            req.params.id
-        );
-
-        if (!job) {
-            return res.status(404).json({
-                message: "Job not found"
-            });
-        }
-
-        res.status(200).json({
-            message: "Job deleted successfully"
-        });
-
-    } catch (error) {
-        next(error);
-    }
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
 };
 
-exports.countJobs = async (req, res, next) => {
-    try {
-        const totalJobs = await Job.countDocuments();
 
-        res.status(200).json({
-            success: true,
-            totalJobs: totalJobs
-        });
+// 4. Update job
+exports.updateJob = async (req, res) => {
+  try {
+    const userId = req.user?.id || req.user?._id;
 
-    } catch (error) {
-        next(error);
+    const job = await Job.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        postedBy: userId
+      },
+      req.body,
+      {
+        new: true,
+        runValidators: true
+      }
+    );
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found or you are not authorized"
+      });
     }
+
+    res.status(200).json({
+      success: true,
+      message: "Job updated successfully",
+      job
+    });
+
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+
+// 5. Delete job
+exports.deleteJob = async (req, res) => {
+  try {
+    const userId = req.user?.id || req.user?._id;
+
+    const job = await Job.findOneAndDelete({
+      _id: req.params.id,
+      postedBy: userId
+    });
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found or you are not authorized"
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Job deleted successfully"
+    });
+
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+
+// 6. Count total jobs
+exports.countJobs = async (req, res) => {
+  try {
+    const totalJobs = await Job.countDocuments();
+
+    res.status(200).json({
+      success: true,
+      totalJobs
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
 };
