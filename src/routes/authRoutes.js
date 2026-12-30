@@ -9,7 +9,7 @@ const {
 router.post("/register", register);
 router.post("/login", login);
 
-const { protect } = require("../middleware/authMiddleware");
+const { protect } = require("../middleware/auth");
 
 router.get("/profile", protect, (req, res) => {
     return res.status(200).json({

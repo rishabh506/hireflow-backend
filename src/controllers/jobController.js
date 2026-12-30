@@ -34,60 +34,91 @@ exports.createJob = async (req, res) => {
 
 // 2. Get all jobs
 exports.getJobs = async (req, res) => {
-  try {
-    const { location, jobType } = req.query;
+    try {
+        const {
+            search,
+            location,
+            jobType
+        } = req.query;
 
-    const filter = { status: "Open" };
+        const page = Math.max(
+            parseInt(req.query.page) || 1, 1
+        );
 
-    if (location) {
-      filter.location = location;
+        const limit = Math.min(
+            Math.max(parseInt(req.query.limit) || 10, 1),
+            100
+        );
+
+        const skip = (page - 1) * limit;
+
+        const filter = {
+            status: "Open"
+        };
+
+        if (location) {
+            filter.location = location;
+        }
+
+        if (jobType) {
+            filter.jobType = jobType;
+        }
+
+        if (typeof search === "string" && search.trim()) {
+            const keyword = search.trim().replace(
+                /[.*+?^${}()|[\]\\]/g, "\\$&"
+            );
+
+            filter.$or = [
+                { title: { $regex: keyword, $options: "i" } },
+                { company: { $regex: keyword, $options: "i" } }
+            ];
+        }
+
+        const total = await Job.countDocuments(filter);
+
+        const jobs = await Job.find(filter)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        return res.status(200).json({
+            success: true,
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit),
+            jobs
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
     }
-
-    if (jobType) {
-      filter.jobType = jobType;
-    }
-
-    const jobs = await Job.find(filter)
-      .sort({ createdAt: -1 });
-
-    res.status(200).json({
-      success: true,
-      count: jobs.length,
-      jobs
-    });
-
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
-  }
 };
-
 
 // 3. Get job by ID
 exports.getJobById = async (req, res) => {
-  try {
-    const job = await Job.findById(req.params.id);
+    try {
+        const job = await Job.findById(req.params.id);
 
-    if (!job) {
-      return res.status(404).json({
-        success: false,
-        message: "Job not found"
-      });
+        if (!job) {
+            return res.status(404).json({
+                message: "Job not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            job
+        });
+
+    } catch (error) {
+        return res.status(400).json({
+            message: "Invalid job ID"
+        });
     }
-
-    res.status(200).json({
-      success: true,
-      job
-    });
-
-  } catch (error) {
-    res.status(400).json({
-      success: false,
-      message: error.message
-    });
-  }
 };
 
 

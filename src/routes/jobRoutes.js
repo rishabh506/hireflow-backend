@@ -11,22 +11,21 @@ const {
     countJobs
 } = require("../controllers/jobController");
 
-const auth = require("../middleware/auth");
+const { protect: auth } = require("../middleware/auth");
+
+// Count total jobs
+router.get("/count", countJobs);
 
 // Get all jobs and create a job
 router.route("/")
     .get(getJobs)
-  router.post("/", auth, createJob);
-router.patch("/:id", auth, updateJob);
-router.delete("/:id", auth, deleteJob);
-
-// Count total jobs
-router.get("/count", countJobs);
+    .post(auth, createJob);
 
 // Get, update and delete job by ID
 router.route("/:id")
     .get(getJobById)
     .put(auth, updateJob)
+    .patch(auth, updateJob)
     .delete(auth, deleteJob);
 
 module.exports = router;
